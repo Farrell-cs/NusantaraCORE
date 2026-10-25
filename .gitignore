@@ -1,0 +1,33 @@
+# Local tool caches & virtualenvs
+.venv-librelane/
+__pycache__/
+*.pyc
+
+# Vivado & XSim build/simulation artifacts
+.Xil/
+xsim.dir/
+build/
+*.wdb
+*.pb
+*.jou
+*.log
+*.str
+*.dcp
+*.bit
+
+# LibreLane / OpenLane intermediate run directories (multi-GB)
+asic/librelane/runs/
+tt/asic/runs/
+
+# Keep small signoff logs inside reports/
+!reports/**/*.log
+!reports/**/*.rpt
+!reports/**/*.json
+!reports/**/*.png
+!reports/**/*.lef
+!reports/**/*.gds
+
+# OS / editor clutter
+.DS_Store
+Thumbs.db
+*.tmp
