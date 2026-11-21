@@ -1,0 +1,53 @@
+#-----------------------------------------------------------
+# xsim v2026.1 (64-bit)
+# SW Build 6511674 on Tue Jun 16 11:02:23 MDT 2026
+# IP Build 6504888 on Tue Jun 09 09:05:25 MDT 2026
+# SharedData Build 6501428 on Mon Jun 08 17:34:18 MDT 2026
+# Start of session at: Sun Dec 20 01:53:47 2026
+# Process ID         : 26920
+# Current directory  : C:/Users/farre/Documents/S1/Projects/NusantaraCORE
+# Command line       : xsim.exe -log C:/Users/farre/Documents/S1/Projects/NusantaraCORE/build/sim/xsim.log -mode tcl -source {xsim.dir/tb_nusantara_soc_sim/xsim_script.tcl}
+# Log file           : C:/Users/farre/Documents/S1/Projects/NusantaraCORE/build/sim/xsim.log
+# Journal file       : C:/Users/farre/Documents/S1/Projects/NusantaraCORE\xsim.jou
+# Running On         : farrell
+# Platform           : Windows 11
+# Operating System   : 26300
+# Processor Detail   : AMD Ryzen 7 8845HS w/ Radeon 780M Graphics
+# CPU Frequency      : 3793 MHz
+# CPU Physical cores : 8
+# CPU Logical cores  : 16
+# Host memory        : 16438 MB
+# Swap memory        : 17039 MB
+# Total Virtual      : 33477 MB
+# Available Virtual  : 2832 MB
+#-----------------------------------------------------------
+source xsim.dir/tb_nusantara_soc_sim/xsim_script.tcl
+# xsim {tb_nusantara_soc_sim} -autoloadwcfg -tclbatch {C:/Users/farre/Documents/S1/Projects/NusantaraCORE/build/sim/xsim_run.tcl}
+Time resolution is 1 ps
+source C:/Users/farre/Documents/S1/Projects/NusantaraCORE/build/sim/xsim_run.tcl
+## run all
+[TB] Reset released at time 100000 ns
+[TB] Cycle 8: Entered test stage 1
+[TB] Cycle 172: Entered test stage 2
+[TB] Cycle 214: Entered test stage 3
+[TB] Cycle 275: Entered test stage 4
+[TB] Cycle 414: Entered test stage 5
+[TB] Cycle 988: Entered test stage 6
+[TB] Cycle 1069: Entered test stage 7
+[TB] Cycle 1110: sleep_o ASSERTED (entered WFI low-noise sleep)
+[TB] Cycle 1117: sleep_o DEASSERTED (woke after 7 sleep cycles)
+[TB] Cycle 1234: Entered test stage 8
+[TB] Cycle 1238: Firmware PASS signature 0xcafebabe observed!
+============================================================
+  NusantaraCORE SoC Verification: ALL CHECKS PASSED!
+  Cycles        : 1238
+  WFI Sleep     : 7 cycles (verified assert & wake)
+  ADC Sample    : 0x6b8 (1720)
+  DAC Output    : 0x50a (1290)
+  GPIO Output   : 0xa
+  PASS Signature: 0xcafebabe
+============================================================
+TESTBENCH_PASS
+$finish called at time : 24851 ns : File "C:/Users/farre/Documents/S1/Projects/NusantaraCORE/tb/tb_nusantara_soc.v" Line 143
+## quit
+INFO: [Common 17-206] Exiting xsim at Sun Dec 20 01:53:50 2026...

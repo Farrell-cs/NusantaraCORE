@@ -1,0 +1,37 @@
+Copyright 1986-2022 Xilinx, Inc. All Rights Reserved. Copyright 2022-2026 Advanced Micro Devices, Inc. All Rights Reserved.
+---------------------------------------------------------------------------------------------------------------------------------------------
+| Tool Version : Vivado v.2026.1 (win64) Build 6511674 Tue Jun 16 11:02:23 MDT 2026
+| Date         : Sun Dec 20 01:56:51 2026
+| Host         : farrell running 64-bit major release  (build 9200)
+| Command      : report_utilization -hierarchical -file C:/Users/farre/Documents/S1/Projects/NusantaraCORE/build/synth/utilization_hier.rpt
+| Design       : nusantara_soc
+| Device       : xc7z010clg400-1
+| Speed File   : -1
+| Design State : Synthesized
+---------------------------------------------------------------------------------------------------------------------------------------------
+
+Utilization Design Information
+
+Table of Contents
+-----------------
+1. Utilization by Hierarchy
+
+1. Utilization by Hierarchy
+---------------------------
+
++-------------------+-----------------+------------+------------+---------+------+------+--------+--------+------------+
+|      Instance     |      Module     | Total LUTs | Logic LUTs | LUTRAMs | SRLs |  FFs | RAMB36 | RAMB18 | DSP Blocks |
++-------------------+-----------------+------------+------------+---------+------+------+--------+--------+------------+
+| nusantara_soc     |           (top) |       2815 |       2815 |       0 |    0 | 1962 |      8 |      0 |          4 |
+|   (nusantara_soc) |           (top) |          2 |          2 |       0 |    0 |   66 |      0 |      0 |          0 |
+|   u_afe           | analog_afe_stub |         22 |         22 |       0 |    0 |   56 |      0 |      0 |          0 |
+|   u_core          |  nusantara_core |       2787 |       2787 |       0 |    0 | 1838 |      0 |      0 |          4 |
+|     u_regfile     |         regfile |        577 |        577 |       0 |    0 | 1024 |      0 |      0 |          0 |
+|     u_csr_unit    |        csr_unit |         64 |         64 |       0 |    0 |  225 |      0 |      0 |          0 |
+|     u_id_stage    |        id_stage |       1432 |       1432 |       0 |    0 |  233 |      0 |      0 |          0 |
+|     u_if_stage    |        if_stage |        260 |        260 |       0 |    0 |  130 |      0 |      0 |          0 |
+|     u_lsu         |             lsu |        140 |        140 |       0 |    0 |   56 |      0 |      0 |          0 |
+|     u_mdu         |             mdu |        314 |        314 |       0 |    0 |  140 |      0 |      0 |          4 |
++-------------------+-----------------+------------+------------+---------+------+------+--------+--------+------------+
+
+
