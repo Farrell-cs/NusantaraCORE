@@ -1,0 +1,51 @@
+yaml_version: 6
+
+project:
+  title:        "NusantaraCORE RV32EM+Zicsr Mixed-Signal SoC"
+  author:       "NusantaraCORE Team"
+  discord:      ""
+  description:  "Ultra-compact RV32EM+Zicsr CPU with QSPI Flash/PSRAM, 10-bit SAR ADC, Sigma-Delta DAC, PWM, UART, and WFI low-noise analog sleep."
+  language:     "Verilog"
+  clock_hz:     50000000
+
+  tiles: "4x2"
+  top_module:  "tt_um_nusantara_core"
+
+  source_files:
+    - "tt_defs.vh"
+    - "tt_regfile_e.v"
+    - "tt_core_rv32em.v"
+    - "tt_qspi_ctrl.v"
+    - "tt_analog_periph.v"
+    - "tt_um_nusantara_core.v"
+
+pinout:
+  # Inputs
+  ui[0]: "boot_qspi (1=QSPI Flash/PSRAM, 0=Single-SPI RP2040/23LC512)"
+  ui[1]: "comp_in (external analog comparator output)"
+  ui[2]: "irq_ext_in (external interrupt input)"
+  ui[3]: "uart_rx (UART receive input)"
+  ui[4]: "gpio_in[0]"
+  ui[5]: "gpio_in[1]"
+  ui[6]: "gpio_in[2]"
+  ui[7]: "gpio_in[3]"
+
+  # Outputs
+  uo[0]: "uart_tx (8N1 UART transmit)"
+  uo[1]: "dac_pdm (10-bit 1st-order Sigma-Delta DAC output)"
+  uo[2]: "pwm_out (10-bit PWM output)"
+  uo[3]: "sar_sample_en (SAR ADC sample-and-hold strobe)"
+  uo[4]: "gpio_out[0] / pga_gain[0]"
+  uo[5]: "gpio_out[1] / pga_gain[1]"
+  uo[6]: "gpio_out[2] / pga_gain[2]"
+  uo[7]: "sleep_o (WFI low-noise analog sleep indicator)"
+
+  # Bidirectional pins (Tiny Tapeout QSPI Pmod + Aux SPI)
+  uio[0]: "qspi_cs0_n (Flash / Single-SPI CS_N)"
+  uio[1]: "qspi_sd0 / spi_mosi"
+  uio[2]: "qspi_sd1 / spi_miso"
+  uio[3]: "qspi_sck (clk/2 SPI clock)"
+  uio[4]: "qspi_sd2"
+  uio[5]: "qspi_sd3"
+  uio[6]: "qspi_cs1_n (PSRAM CS_N)"
+  uio[7]: "aux_cs_n (External analog SPI CS_N)"
