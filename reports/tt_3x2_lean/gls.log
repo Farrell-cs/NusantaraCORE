@@ -1,0 +1,53 @@
+------------------------------------------------------------
+[TB] Starting Phase 1: QSPI Flash/PSRAM Pmod Mode (ui_in[0]=1)
+[TB] Cycle 1: Entered Stage 0
+[TB] Cycle 394: Entered Stage 1
+[TB] Cycle 7475: Entered Stage 2
+[TB] Cycle 9876: Entered Stage 3
+[TB] Cycle 14971: Entered Stage 4
+[TB] Cycle 22601: Entered Stage 5
+[TB] Cycle 25709: Entered Stage 6
+[TB] Cycle 26744: Entered Stage 7
+[TB] Cycle 27975: sleep_o ASSERTED (gpio_out=0x01)
+[TB] Cycle 28004: Driving irq_adc_in=1 after 30 quiet sleep cycles
+[TB] Cycle 28008: sleep_o DEASSERTED (total sleep=33 cycles)
+[TB] Cycle 31169: sleep_o ASSERTED (gpio_out=0x02)
+[TB] Cycle 31183: Driving irq_ext_in=1 after 15 quiet sleep cycles
+[TB] Cycle 31187: sleep_o DEASSERTED (total sleep=51 cycles)
+[TB] Cycle 33202: sleep_o ASSERTED (gpio_out=0x03)
+[TB] Cycle 33216: Driving irq_timer_in=1 after 15 quiet sleep cycles
+[TB] Cycle 33220: sleep_o DEASSERTED (total sleep=69 cycles)
+[TB] Cycle 35395: Entered Stage 8
+[TB] PHASE PASSED in 35774 cycles!
+       WFI Sleep   : 69 total cycles across ADC/EXT/TIMER wakes
+       ISR Scaled  : 45 (0x2d) verified on uo_out[6:0]=0x2d
+       PASS Marker : 0xcafebabe
+------------------------------------------------------------
+[TB] Starting Phase 2: Single-SPI RP2040 Fallback Mode (ui_in[0]=0)
+[TB] Cycle 1: Entered Stage 0
+[TB] Cycle 886: Entered Stage 1
+[TB] Cycle 15827: Entered Stage 2
+[TB] Cycle 20904: Entered Stage 3
+[TB] Cycle 31879: Entered Stage 4
+[TB] Cycle 46721: Entered Stage 5
+[TB] Cycle 53297: Entered Stage 6
+[TB] Cycle 55496: Entered Stage 7
+[TB] Cycle 58359: sleep_o ASSERTED (gpio_out=0x01)
+[TB] Cycle 58388: Driving irq_adc_in=1 after 30 quiet sleep cycles
+[TB] Cycle 58392: sleep_o DEASSERTED (total sleep=33 cycles)
+[TB] Cycle 64973: sleep_o ASSERTED (gpio_out=0x02)
+[TB] Cycle 64987: Driving irq_ext_in=1 after 15 quiet sleep cycles
+[TB] Cycle 64991: sleep_o DEASSERTED (total sleep=51 cycles)
+[TB] Cycle 69334: sleep_o ASSERTED (gpio_out=0x03)
+[TB] Cycle 69348: Driving irq_timer_in=1 after 15 quiet sleep cycles
+[TB] Cycle 69352: sleep_o DEASSERTED (total sleep=69 cycles)
+[TB] Cycle 74047: Entered Stage 8
+[TB] PHASE PASSED in 74906 cycles!
+       WFI Sleep   : 69 total cycles across ADC/EXT/TIMER wakes
+       ISR Scaled  : 45 (0x2d) verified on uo_out[6:0]=0x2d
+       PASS Marker : 0xcafebabe
+============================================================
+  tt_um_nusantara_core (Lean RV32EM+QSPI): ALL PHASES PASSED!
+TESTBENCH_PASS
+============================================================
+/work/tt/test/tb_tt_um_nusantara_core.v:269: $finish called at 2213991000 (1ps)
