@@ -12,7 +12,9 @@ module qspi_mem_model #(
     parameter FLASH_WORDS   = 1024,
     parameter PSRAM_BYTES   = 4096,
     parameter INIT_FILE     = "tt/test/tt_firmware.hex",
-    parameter AUX_REPLY     = 8'hA5
+    parameter AUX_REPLY     = 8'hA5,
+    parameter real T_OUT    = 26.0,
+    parameter real T_HZ     = 7.0
 ) (
     input  wire        clk,
     input  wire        rst_n,
@@ -123,18 +125,35 @@ module qspi_mem_model #(
     reg        q_is_psram;
     reg        q_drive_en;
     reg [3:0]  q_drive_val;
+    reg        psram_rsten_seen;
+    reg        psram_init_done;
+    integer    flash_mode_errors;
+    integer    bus_contention_errors;
 
     initial begin
-        q_state     = QS_CMD;
-        q_cnt       = 6'd0;
-        q_cmd       = 8'h00;
-        q_addr      = 24'h0;
-        q_cur_byte  = 8'h00;
-        q_hi_nibble = 1'b1;
-        q_is_psram  = 1'b0;
-        q_drive_en  = 1'b0;
-        q_drive_val = 4'h0;
+        q_state               = QS_CMD;
+        q_cnt                 = 6'd0;
+        q_cmd                 = 8'h00;
+        q_addr                = 24'h0;
+        q_cur_byte            = 8'h00;
+        q_hi_nibble           = 1'b1;
+        q_is_psram            = 1'b0;
+        q_drive_en            = 1'b0;
+        q_drive_val           = 4'h0;
+        psram_rsten_seen      = 1'b0;
+        psram_init_done       = 1'b0;
+        flash_mode_errors     = 0;
+        bus_contention_errors = 0;
     end
+
+    task reset_checks;
+        begin
+            psram_rsten_seen      = 1'b0;
+            psram_init_done       = 1'b0;
+            flash_mode_errors     = 0;
+            bus_contention_errors = 0;
+        end
+    endtask
 
     wire qspi_active = boot_qspi_i && (!cs0_n || !cs1_n);
 
@@ -143,8 +162,8 @@ module qspi_mem_model #(
         q_cnt       <= 6'd0;
         q_cmd       <= 8'h00;
         q_addr      <= 24'h0;
-        q_drive_en  <= 1'b0;
-        q_drive_val <= 4'h0;
+        q_drive_en  <= #(T_HZ) 1'b0;
+        q_drive_val <= #(T_HZ) 4'h0;
         q_hi_nibble <= 1'b1;
         q_is_psram  <= (boot_qspi_i && !cs1_n);
     end
@@ -155,8 +174,20 @@ module qspi_mem_model #(
                 QS_CMD: begin
                     q_cmd <= {q_cmd[6:0], sd0_from_dut};
                     if (q_cnt == 6'd7) begin
-                        q_state <= QS_ADDR;
-                        q_cnt   <= 6'd0;
+                        if (q_is_psram && ({q_cmd[6:0], sd0_from_dut} == 8'h66)) begin
+                            psram_rsten_seen <= 1'b1;
+                            q_state          <= QS_CMD;
+                            q_cnt            <= 6'd0;
+                        end else if (q_is_psram && ({q_cmd[6:0], sd0_from_dut} == 8'h99)) begin
+                            if (psram_rsten_seen) begin
+                                psram_init_done <= 1'b1;
+                            end
+                            q_state <= QS_CMD;
+                            q_cnt   <= 6'd0;
+                        end else begin
+                            q_state <= QS_ADDR;
+                            q_cnt   <= 6'd0;
+                        end
                     end else begin
                         q_cnt <= q_cnt + 6'd1;
                     end
@@ -182,6 +213,13 @@ module qspi_mem_model #(
                 end
 
                 QS_DUMMY: begin
+                    // Enforce W25Q128JV 0xEB mode byte M7:M0 = 0xFF driven on clocks 0-1
+                    if (!q_is_psram && (q_cnt < 6'd2)) begin
+                        if (({uio_oe_i[5], uio_oe_i[4], uio_oe_i[2], uio_oe_i[1]} !== 4'b1111) ||
+                            (quad_from_dut !== 4'hF)) begin
+                            flash_mode_errors <= flash_mode_errors + 1;
+                        end
+                    end
                     if (q_cnt == 6'd5) begin
                         q_state     <= QS_READ;
                         q_cnt       <= 6'd0;
@@ -223,11 +261,11 @@ module qspi_mem_model #(
 
     always @(negedge sck) begin
         if (qspi_active && q_state == QS_READ) begin
-            q_drive_en  <= 1'b1;
-            q_drive_val <= q_hi_nibble ? q_cur_byte[7:4] : q_cur_byte[3:0];
+            q_drive_en  <= #(T_OUT) 1'b1;
+            q_drive_val <= #(T_OUT) (q_hi_nibble ? q_cur_byte[7:4] : q_cur_byte[3:0]);
         end else begin
-            q_drive_en  <= 1'b0;
-            q_drive_val <= 4'h0;
+            q_drive_en  <= #(T_HZ) 1'b0;
+            q_drive_val <= #(T_HZ) 4'h0;
         end
     end
 
@@ -419,6 +457,18 @@ module qspi_mem_model #(
                       aux_drive_en ? aux_miso_val : 1'b0;
     wire sd2_to_dut = q_drive_en ? q_drive_val[2] : 1'b0;
     wire sd3_to_dut = q_drive_en ? q_drive_val[3] : 1'b0;
+
+    // Monitor bus contention on SD[3:0] (both memory and DUT driving simultaneously)
+    always @(negedge clk) begin
+        if (rst_n) begin
+            if (q_drive_en && (uio_oe_i[1] || uio_oe_i[2] || uio_oe_i[4] || uio_oe_i[5])) begin
+                bus_contention_errors <= bus_contention_errors + 1;
+            end
+            if ((s_drive_en || aux_drive_en) && uio_oe_i[2]) begin
+                bus_contention_errors <= bus_contention_errors + 1;
+            end
+        end
+    end
 
     assign uio_in_o = {
         1'b1,       // uio[7] AUX_CS_N

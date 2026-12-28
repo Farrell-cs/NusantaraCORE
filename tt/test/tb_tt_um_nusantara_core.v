@@ -120,6 +120,7 @@ module tb_tt_um_nusantara_core;
             done_flag     = 1'b0;
 
             u_ext.clear_psram();
+            u_ext.reset_checks();
 
             $display("------------------------------------------------------------");
             if (use_qspi) begin
@@ -129,6 +130,11 @@ module tb_tt_um_nusantara_core;
             end
 
             repeat (10) @(posedge clk);
+            #1;
+            if (uio_oe !== 8'h00) begin
+                $display("[TB] ERROR: uio_oe must be 8'h00 during reset, got 0x%02h", uio_oe);
+                phase_errors = phase_errors + 1;
+            end
             @(negedge clk);
             rst_n = 1'b1;
 
@@ -227,11 +233,25 @@ module tb_tt_um_nusantara_core;
                         $display("[TB] ERROR: gpio_out_o mismatch: got 0x%02h, expected 0x%02h", gpio_out_o, GPIO_SCALED);
                         phase_errors = phase_errors + 1;
                     end
+                    if (use_qspi && !u_ext.psram_init_done) begin
+                        $display("[TB] ERROR: APS6404L PSRAM 0x66/0x99 init sequence was not observed!");
+                        phase_errors = phase_errors + 1;
+                    end
+                    if (use_qspi && (u_ext.flash_mode_errors != 0)) begin
+                        $display("[TB] ERROR: QSPI Flash 0xEB mode byte errors: %0d", u_ext.flash_mode_errors);
+                        phase_errors = phase_errors + 1;
+                    end
+                    if (u_ext.bus_contention_errors != 0) begin
+                        $display("[TB] ERROR: QSPI/SPI bus contention errors: %0d", u_ext.bus_contention_errors);
+                        phase_errors = phase_errors + 1;
+                    end
 
                     if (phase_errors == 0) begin
                         $display("[TB] PHASE PASSED in %0d cycles!", cyc);
                         $display("       WFI Sleep   : %0d total cycles across ADC/EXT/TIMER wakes", sleep_cycles);
                         $display("       ISR Scaled  : %0d (0x%02h) verified on uo_out[6:0]=0x%02h", r_scaled, r_scaled[6:0], gpio_out_o);
+                        $display("       Silicon Chk : rst uio_oe=0x00, PSRAM init=%b, mode_err=%0d, contention=%0d",
+                                 u_ext.psram_init_done, u_ext.flash_mode_errors, u_ext.bus_contention_errors);
                         $display("       PASS Marker : 0x%08h", r_result);
                     end
                     done_flag = 1'b1;
