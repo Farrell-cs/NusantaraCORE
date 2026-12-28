@@ -11,7 +11,9 @@
 //   uio[6] : CS1_N    (QSPI PSRAM @ 0x2xxx_xxxx when boot_qspi_i=1)
 //   uio[7] : AUX_CS_N (Aux Mode-0 SPI peripheral)
 
-module tt_qspi_ctrl (
+module tt_qspi_ctrl #(
+    parameter integer PSRAM_INIT_CYCLES = 8000 // >= 150 us at 50 MHz for APS6404L tPU
+) (
     input  wire        clk,
     input  wire        rst_n,
 
@@ -39,21 +41,29 @@ module tt_qspi_ctrl (
     output wire [7:0]  uio_oe_o
 );
 
-    localparam [2:0] ST_IDLE    = 3'd0;
-    localparam [2:0] ST_CMD     = 3'd1;
-    localparam [2:0] ST_ADDR    = 3'd2;
-    localparam [2:0] ST_DUMMY   = 3'd3;
-    localparam [2:0] ST_DATA    = 3'd4;
-    localparam [2:0] ST_AUX     = 3'd5;
-    localparam [2:0] ST_CS_HIGH = 3'd6;
+    localparam [13:0] PSRAM_INIT_LAST = PSRAM_INIT_CYCLES - 1;
+
+    localparam [3:0] ST_IDLE      = 4'd0;
+    localparam [3:0] ST_CMD       = 4'd1;
+    localparam [3:0] ST_ADDR      = 4'd2;
+    localparam [3:0] ST_MODE      = 4'd3;
+    localparam [3:0] ST_DUMMY     = 4'd4;
+    localparam [3:0] ST_DATA      = 4'd5;
+    localparam [3:0] ST_AUX       = 4'd6;
+    localparam [3:0] ST_CS_HIGH   = 4'd7;
+    localparam [3:0] ST_INIT_WAIT = 4'd8;
+    localparam [3:0] ST_INIT_CMD  = 4'd9;
+    localparam [3:0] ST_INIT_GAP  = 4'd10;
 
     localparam [1:0] OE_1BIT     = 2'd0;
     localparam [1:0] OE_QUAD_OUT = 2'd1;
     localparam [1:0] OE_QUAD_IN  = 2'd2;
 
-    reg [2:0]  state;
+    reg [3:0]  state;
     reg        sck_reg;
     reg [5:0]  cnt;
+    reg [13:0] init_cnt;
+    reg        init_step;
     reg [31:0] shift_reg;
     reg        is_qspi_reg;
     reg        we_reg;
@@ -78,7 +88,9 @@ module tt_qspi_ctrl (
     wire sd3_out    = quad_drive ? shift_reg[31] : 1'b1;
 
     assign uio_out_o = {aux_cs_n_reg, cs1_n_reg, sd3_out, sd2_out, sck_reg, sd1_out, sd0_out, cs0_n_reg};
-    assign uio_oe_o  = {1'b1, 1'b1, sd_out_en, sd_out_en, 1'b1, quad_drive, sd_out_en, 1'b1};
+    // Release all uio pins while in reset so an external RP2040/programmer can access the QSPI Pmod
+    assign uio_oe_o  = !rst_n ? 8'h00 :
+                       {1'b1, 1'b1, sd_out_en, sd_out_en, 1'b1, quad_drive, sd_out_en, 1'b1};
 
     // Address decode
     wire is_flash     = (addr_i[31:28] == 4'h0);
@@ -132,24 +144,27 @@ module tt_qspi_ctrl (
     wire [3:0] qspi_in_nib = {uio_in_i[5], uio_in_i[4], uio_in_i[2], uio_in_i[1]};
 
     // Shared active-transfer controls
-    wire active_sck  = (state != ST_IDLE) && (state != ST_CS_HIGH);
+    wire active_sck  = (state != ST_IDLE) && (state != ST_CS_HIGH) &&
+                       (state != ST_INIT_WAIT) && (state != ST_INIT_GAP);
     wire sck_fall    = active_sck && sck_reg;
     wire cnt_zero    = (cnt == 6'd0);
-    wire shift_quad  = is_qspi_reg && ((state == ST_ADDR) || (state == ST_DATA));
+    wire shift_quad  = is_qspi_reg && ((state == ST_ADDR) || (state == ST_MODE) || (state == ST_DATA));
     wire [3:0] in4   = ((state == ST_DATA) && !we_reg) ? qspi_in_nib : 4'b0000;
     wire       in1   = ((state == ST_DATA) && !we_reg) ? uio_in_i[2] : 1'b0;
     wire [31:0] shift_step = shift_quad ? {shift_reg[27:0], in4} : {shift_reg[30:0], in1};
 
     always @(posedge clk) begin
         if (!rst_n) begin
-            state         <= ST_IDLE;
+            state         <= ST_INIT_WAIT;
             sck_reg       <= 1'b0;
             cnt           <= 6'd0;
+            init_cnt      <= 14'd0;
+            init_step     <= 1'b0;
             shift_reg     <= 32'd0;
             is_qspi_reg   <= 1'b0;
             we_reg        <= 1'b0;
             nbytes_code   <= 2'd0;
-            oe_mode       <= OE_1BIT;
+            oe_mode       <= OE_QUAD_IN;
             cs0_n_reg     <= 1'b1;
             cs1_n_reg     <= 1'b1;
             aux_cs_n_reg  <= 1'b1;
@@ -166,8 +181,44 @@ module tt_qspi_ctrl (
                 aux_pending <= 1'b1;
             end
 
-            if (state == ST_IDLE) begin
+            if (state == ST_INIT_WAIT) begin
                 sck_reg <= 1'b0;
+                oe_mode <= OE_QUAD_IN;
+                // Wait 4 cycles for 2-FF boot_qspi_i synchronizer to settle
+                if ((init_cnt == 14'd3) && !boot_qspi_i) begin
+                    state <= ST_IDLE;
+                end else if (init_cnt == PSRAM_INIT_LAST) begin
+                    // Send APS6404L PSRAM Reset Enable (0x66) on CS1_N
+                    init_step <= 1'b0;
+                    cs0_n_reg <= 1'b1;
+                    cs1_n_reg <= 1'b0;
+                    oe_mode   <= OE_1BIT;
+                    shift_reg <= {8'h66, 24'd0};
+                    cnt       <= 6'd7;
+                    state     <= ST_INIT_CMD;
+                end else begin
+                    init_cnt <= init_cnt + 14'd1;
+                end
+            end else if (state == ST_INIT_GAP) begin
+                sck_reg <= 1'b0;
+                oe_mode <= OE_QUAD_IN;
+                if (!cnt_zero) begin
+                    cnt <= cnt - 6'd1;
+                end else if (!init_step) begin
+                    // Send APS6404L PSRAM Reset (0x99) on CS1_N
+                    init_step <= 1'b1;
+                    cs0_n_reg <= 1'b1;
+                    cs1_n_reg <= 1'b0;
+                    oe_mode   <= OE_1BIT;
+                    shift_reg <= {8'h99, 24'd0};
+                    cnt       <= 6'd7;
+                    state     <= ST_INIT_CMD;
+                end else begin
+                    state <= ST_IDLE;
+                end
+            end else if (state == ST_IDLE) begin
+                sck_reg <= 1'b0;
+                oe_mode <= OE_QUAD_IN;
                 if (aux_pending) begin
                     aux_pending      <= 1'b0;
                     aux_cs_held      <= aux_cs_hold_i;
@@ -199,6 +250,7 @@ module tt_qspi_ctrl (
                 end
             end else if (state == ST_CS_HIGH) begin
                 sck_reg <= 1'b0;
+                oe_mode <= OE_QUAD_IN;
                 state   <= ST_IDLE;
             end else if (!sck_reg) begin
                 sck_reg <= 1'b1;
@@ -215,6 +267,13 @@ module tt_qspi_ctrl (
                     cnt <= cnt - 6'd1;
                 end else begin
                     case (state)
+                        ST_INIT_CMD: begin
+                            cs1_n_reg <= 1'b1;
+                            oe_mode   <= OE_QUAD_IN;
+                            cnt       <= 6'd1; // 2 cycles = 40 ns >= APS6404L tCPH (18 ns)
+                            state     <= ST_INIT_GAP;
+                        end
+
                         ST_CMD: begin
                             oe_mode <= is_qspi_reg ? OE_QUAD_OUT : OE_1BIT;
                             cnt     <= is_qspi_reg ? 6'd5 : 6'd23;
@@ -224,9 +283,18 @@ module tt_qspi_ctrl (
                         ST_ADDR: begin
                             if (!we_reg) begin
                                 if (is_qspi_reg) begin
-                                    oe_mode <= OE_QUAD_IN;
-                                    cnt     <= 6'd5;
-                                    state   <= ST_DUMMY;
+                                    if (!cs0_n_reg) begin
+                                        // QSPI Flash 0xEB: drive M7:M0 = 0xFF for 2 clocks, then 4 Hi-Z dummy clocks
+                                        oe_mode   <= OE_QUAD_OUT;
+                                        shift_reg <= 32'hFF00_0000;
+                                        cnt       <= 6'd1;
+                                        state     <= ST_MODE;
+                                    end else begin
+                                        // QSPI PSRAM 0xEB: 6 Hi-Z wait clocks
+                                        oe_mode <= OE_QUAD_IN;
+                                        cnt     <= 6'd5;
+                                        state   <= ST_DUMMY;
+                                    end
                                 end else begin
                                     oe_mode <= OE_1BIT;
                                     cnt     <= 6'd31;
@@ -240,6 +308,12 @@ module tt_qspi_ctrl (
                             end
                         end
 
+                        ST_MODE: begin
+                            oe_mode <= OE_QUAD_IN;
+                            cnt     <= 6'd3; // 4 Hi-Z dummy clocks after 2-clock 0xFF mode byte
+                            state   <= ST_DUMMY;
+                        end
+
                         ST_DUMMY: begin
                             cnt   <= 6'd7;
                             state <= ST_DATA;
@@ -248,13 +322,14 @@ module tt_qspi_ctrl (
                         ST_DATA: begin
                             cs0_n_reg <= 1'b1;
                             cs1_n_reg <= 1'b1;
-                            oe_mode   <= OE_1BIT;
+                            oe_mode   <= OE_QUAD_IN;
                             ready_o   <= 1'b1;
                             state     <= ST_CS_HIGH;
                         end
 
                         ST_AUX: begin
                             aux_cs_n_reg <= !aux_cs_held;
+                            oe_mode      <= OE_QUAD_IN;
                             aux_done_o   <= 1'b1;
                             state        <= ST_CS_HIGH;
                         end
