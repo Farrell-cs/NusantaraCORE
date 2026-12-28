@@ -12,7 +12,6 @@ project:
   top_module:  "tt_um_nusantara_core"
 
   source_files:
-    - "tt_defs.vh"
     - "tt_regfile_e.v"
     - "tt_core_rv32em.v"
     - "tt_qspi_ctrl.v"
