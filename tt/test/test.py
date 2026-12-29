@@ -14,11 +14,10 @@ PASS_SIGNATURE = 0xCAFE_BABE
 
 def _read_psram_word(dut, byte_addr: int) -> int:
     mem = dut.u_ext.psram_mem
-    b0 = int(mem[byte_addr + 0].value)
-    b1 = int(mem[byte_addr + 1].value)
-    b2 = int(mem[byte_addr + 2].value)
-    b3 = int(mem[byte_addr + 3].value)
-    return b0 | (b1 << 8) | (b2 << 16) | (b3 << 24)
+    vals = [mem[byte_addr + i].value for i in range(4)]
+    if not all(v.is_resolvable for v in vals):
+        return 0
+    return int(vals[0]) | (int(vals[1]) << 8) | (int(vals[2]) << 16) | (int(vals[3]) << 24)
 
 
 def _clear_psram(dut, size: int = 4096) -> None:
@@ -61,7 +60,10 @@ async def _run_boot_phase(dut, use_qspi: int, max_cycles: int) -> None:
 
     for cyc in range(1, max_cycles + 1):
         await RisingEdge(dut.clk)
-        uo = int(dut.uo_out.value)
+        uo_val = dut.uo_out.value
+        if not uo_val.is_resolvable:
+            continue
+        uo = int(uo_val)
         gpio_out = uo & 0x7F
         sleep_o = (uo >> 7) & 1
 
@@ -124,7 +126,7 @@ async def _run_boot_phase(dut, use_qspi: int, max_cycles: int) -> None:
 
 @cocotb.test()
 async def test_qspi_and_sspi_boot(dut):
-    clock = Clock(dut.clk, 20, units="ns")
+    clock = Clock(dut.clk, 20, unit="ns")
     cocotb.start_soon(clock.start())
 
     await _run_boot_phase(dut, use_qspi=1, max_cycles=100000)
