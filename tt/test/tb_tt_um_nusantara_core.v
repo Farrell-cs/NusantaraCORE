@@ -50,6 +50,13 @@ module tb_tt_um_nusantara_core;
         .rst_n   (rst_n)
     );
 
+`ifdef SDF_FILE
+    initial begin
+        $display("[TB] Annotating SDF: %s", `SDF_FILE);
+        $sdf_annotate(`SDF_FILE, dut);
+    end
+`endif
+
     qspi_mem_model #(
         .FLASH_WORDS (1024),
         .PSRAM_BYTES (4096),

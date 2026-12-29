@@ -5,7 +5,7 @@
 # and /pdk mounted to librelane_pdk_cache.
 #
 # Usage:
-#   bash tt/test/run_tt_gls_lec.sh [path/to/final/nl/tt_um_nusantara_core.nl.v]
+#   bash tt/test/run_tt_gls_lec.sh [path/to/final/nl/tt_um_nusantara_core.nl.v] [path/to/corner.sdf]
 
 set -euo pipefail
 
@@ -16,12 +16,13 @@ cd "${REPO_ROOT}"
 OUT_DIR="${REPO_ROOT}/build/tt_gls_lec"
 mkdir -p "${OUT_DIR}"
 
-# Locate post-route gate-level netlist
+# Locate post-route gate-level netlist and optional SDF file
 if [[ $# -ge 1 ]]; then
     NETLIST="$1"
 else
     NETLIST="$(find "${REPO_ROOT}/tt/asic/runs" -path "*/final/nl/tt_um_nusantara_core.nl.v" 2>/dev/null | sort | tail -n 1 || true)"
 fi
+SDF_FILE="${2:-${SDF_FILE:-}}"
 
 if [[ -z "${NETLIST}" || ! -f "${NETLIST}" ]]; then
     echo "ERROR: Could not find post-route netlist tt_um_nusantara_core.nl.v"
@@ -51,10 +52,16 @@ echo "=== [GLS] Compiling Post-Route Gate-Level Simulation ==="
 GLS_BIN="${OUT_DIR}/tt_gls.vvp"
 GLS_LOG="${OUT_DIR}/gls.log"
 
+GLS_DEFINES=(-DFUNCTIONAL -DGLS_SIM)
+if [[ -n "${SDF_FILE}" && -f "${SDF_FILE}" ]]; then
+    echo "=== [GLS] SDF File  : ${SDF_FILE} ==="
+    GLS_DEFINES+=("-DSDF_FILE=\"${SDF_FILE}\"")
+else
+    GLS_DEFINES+=(-DUNIT_DELAY="#1")
+fi
+
 iverilog -g2005 \
-    -DFUNCTIONAL \
-    -DUNIT_DELAY="#1" \
-    -DGLS_SIM \
+    "${GLS_DEFINES[@]}" \
     -o "${GLS_BIN}" \
     "${PRIM_V}" \
     "${STDCELL_V}" \
@@ -89,6 +96,7 @@ read_verilog -I${REPO_ROOT}/tt/src \
 hierarchy -check -top tt_um_nusantara_core
 proc
 flatten
+async2sync
 opt -noff
 dffunmap
 opt_clean -purge
@@ -101,6 +109,7 @@ delete tt_um_nusantara_core/t:*tapvpwrvgnd* tt_um_nusantara_core/t:*decap* tt_um
 hierarchy -check -top tt_um_nusantara_core
 proc
 flatten
+async2sync
 opt -noff
 dffunmap
 opt_clean -purge
@@ -112,9 +121,11 @@ design -copy-from gate -as gate tt_um_nusantara_core
 equiv_make gold gate equiv
 hierarchy -top equiv
 opt_clean -purge
-equiv_simple -undef -seq 2
+equiv_simple -undef -seq 4
+equiv_induct -undef -seq 10
 equiv_struct -icells
-equiv_simple -undef -seq 2
+equiv_simple -undef -seq 4
+equiv_induct -undef -seq 10
 equiv_status -assert
 EOF
 

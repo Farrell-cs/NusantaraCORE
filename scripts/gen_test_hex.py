@@ -15,7 +15,6 @@ Generates tb/test_prog.hex (32-bit hex words for $readmemh) exercising:
 """
 
 import os
-import sys
 
 # Memory Map
 MEM_IMEM_BASE = 0x0000_0000
@@ -1007,10 +1006,8 @@ def main():
         raise RuntimeError(f"Firmware size {len(words)} words exceeds IMEM_DEPTH {IMEM_DEPTH}")
 
     with open(out_hex, "w", encoding="ascii", newline="\n") as f:
-        for w in words:
-            f.write(f"{w:08x}\n")
-        for _ in range(IMEM_DEPTH - len(words)):
-            f.write("00000013\n")
+        f.writelines(f"{w:08x}\n" for w in words)
+        f.writelines("00000013\n" for _ in range(IMEM_DEPTH - len(words)))
 
     addr_to_labels = {}
     for name, addr in labels.items():
@@ -1018,8 +1015,7 @@ def main():
 
     with open(out_lst, "w", encoding="ascii", newline="\n") as f:
         for pc, word, text in listing:
-            for lbl in addr_to_labels.get(pc, []):
-                f.write(f"\n{lbl}:\n")
+            f.writelines(f"\n{lbl}:\n" for lbl in addr_to_labels.get(pc, []))
             f.write(f"  0x{pc:04x}: {word:08x}    {text}\n")
 
     print(f"Generated {out_hex}: {len(words)} program words (padded to {IMEM_DEPTH} words)")

@@ -6,7 +6,7 @@ This directory holds the LibreLane Classic RTL-to-GDSII flow for hardening the `
 
 | File | Purpose |
 | :--- | :--- |
-| `librelane/config.json` | LibreLane 3.x Classic flow configuration (`nusantara_core`, 50 MHz / 20 ns target, 40% core utilization) |
+| `librelane/config.json` | LibreLane 3.x Classic flow configuration (`nusantara_core`, 40 MHz / 25 ns target, 40% core utilization) |
 | `librelane/pin_order.cfg` | Macro edge pin grouping (`#N` IMEM, `#S` DMEM, `#E` MMIO/IRQ/sleep, `#W` clock and reset) |
 | `librelane/run_librelane.ps1` | Windows PowerShell wrapper invoking the official LibreLane Docker image |
 | `librelane/run_librelane.sh` | WSL2 / Linux Bash wrapper supporting local `--dockerized` CLI or direct container run |
