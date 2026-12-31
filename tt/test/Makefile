@@ -1,4 +1,4 @@
-# Tiny Tapeout cocotb Makefile (supports both RTL and GATES=yes GL test)
+# Tiny Tapeout IHP SG13CMOS5L cocotb Makefile (supports both RTL and GATES=yes GL test)
 
 SIM ?= icarus
 FST ?= -fst
@@ -16,11 +16,13 @@ else
 SIM_BUILD       = sim_build/gl
 COMPILE_ARGS    += -DGL_TEST
 COMPILE_ARGS    += -DFUNCTIONAL
-COMPILE_ARGS    += -DUSE_POWER_PINS
 COMPILE_ARGS    += -DSIM
-COMPILE_ARGS    += -DUNIT_DELAY=\#1
-VERILOG_SOURCES += $(PDK_ROOT)/sky130A/libs.ref/sky130_fd_sc_hd/verilog/primitives.v
-VERILOG_SOURCES += $(PDK_ROOT)/sky130A/libs.ref/sky130_fd_sc_hd/verilog/sky130_fd_sc_hd.v
+PDK ?= ihp-sg13cmos5l
+PDK_CELL_PREFIX = $(patsubst ihp-%,%,$(PDK))
+PDK_LIBS_REF = $(PDK_ROOT)/$(PDK)/libs.ref
+VERILOG_SOURCES += $(PDK_LIBS_REF)/$(PDK_CELL_PREFIX)_io/verilog/$(PDK_CELL_PREFIX)_io.v
+VERILOG_SOURCES += $(wildcard $(PDK_LIBS_REF)/$(PDK_CELL_PREFIX)_stdcell/verilog/$(PDK_CELL_PREFIX)_udp.v)
+VERILOG_SOURCES += $(PDK_LIBS_REF)/$(PDK_CELL_PREFIX)_stdcell/verilog/$(PDK_CELL_PREFIX)_stdcell.v
 VERILOG_SOURCES += $(PWD)/gate_level_netlist.v
 
 endif

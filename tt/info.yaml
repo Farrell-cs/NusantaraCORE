@@ -2,8 +2,8 @@ yaml_version: 6
 
 project:
   title:        "NusantaraCORE RV32EM+Zicsr QSPI CPU"
-  author:       "NusantaraCORE Team"
-  discord:      ""
+  author:       "Farrell AAS Yanuar"
+  discord:      "haze5228"
   description:  "Ultra-compact RV32EM+Zicsr CPU with QSPI Flash/PSRAM Pmod + Single-SPI fallback, 2-FF synchronized analog/external/timer IRQs, WFI low-noise sleep, and MMIO GPIO."
   language:     "Verilog"
   clock_hz:     50000000
@@ -19,7 +19,7 @@ project:
 
 pinout:
   # Inputs
-  ui[0]: "boot_qspi (1=QSPI Flash/PSRAM, 0=Single-SPI RP2040/23LC512)"
+  ui[0]: "boot_qspi (1=QSPI Flash/PSRAM, 0=Single-SPI RP2040/23LC1024)"
   ui[1]: "irq_adc_in (external analog ADC EOC / comparator IRQ, 2-FF synced)"
   ui[2]: "irq_ext_in (external trigger IRQ, 2-FF synced)"
   ui[3]: "irq_timer_in (external timer/sync IRQ, 2-FF synced)"

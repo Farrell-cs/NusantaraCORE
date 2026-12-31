@@ -20,13 +20,13 @@ module tb ();
     wire [7:0] uio_oe;
     wire       unused_comp;
 
-`ifdef GL_TEST
+`ifdef USE_POWER_PINS
     wire VPWR = 1'b1;
     wire VGND = 1'b0;
 `endif
 
     tt_um_nusantara_core user_project (
-`ifdef GL_TEST
+`ifdef USE_POWER_PINS
         .VPWR   (VPWR),
         .VGND   (VGND),
 `endif

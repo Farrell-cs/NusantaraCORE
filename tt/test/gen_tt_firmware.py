@@ -726,6 +726,17 @@ def build_tt_firmware():
     asm.sltu(4, 2, 3)
     check_eq(4, 1)
 
+    # Verify atomic mcycle read across 0xFF rollover (no +256/-255 byte tearing)
+    asm.addi(2, 0, 0xFC)
+    asm.csrrw(0, CSR_MCYCLE, 2)
+    asm.csrrs(3, CSR_MCYCLE, 0)
+    asm.csrrs(4, CSR_MCYCLE, 0)
+    asm.sub(5, 4, 3)
+    asm.sltiu(6, 5, 220)
+    check_eq(6, 1)
+    asm.sltu(6, 0, 5)
+    check_eq(6, 1)
+
     asm.la(2, "trap_handler")
     asm.csrrw(0, CSR_MTVEC, 2)
     asm.csrrs(3, CSR_MTVEC, 0)

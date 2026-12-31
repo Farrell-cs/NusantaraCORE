@@ -12,7 +12,7 @@
 //   uio[7] : AUX_CS_N (Aux Mode-0 SPI peripheral)
 
 module tt_qspi_ctrl #(
-    parameter integer PSRAM_INIT_CYCLES = 8000 // >= 150 us at 50 MHz for APS6404L tPU
+    parameter [13:0] PSRAM_INIT_CYCLES = 14'd8000 // >= 150 us at 50 MHz for APS6404L tPU
 ) (
     input  wire        clk,
     input  wire        rst_n,
@@ -41,7 +41,7 @@ module tt_qspi_ctrl #(
     output wire [7:0]  uio_oe_o
 );
 
-    localparam [13:0] PSRAM_INIT_LAST = PSRAM_INIT_CYCLES - 1;
+    localparam [13:0] PSRAM_INIT_LAST = PSRAM_INIT_CYCLES - 14'd1;
 
     localparam [3:0] ST_IDLE      = 4'd0;
     localparam [3:0] ST_CMD       = 4'd1;
@@ -54,6 +54,7 @@ module tt_qspi_ctrl #(
     localparam [3:0] ST_INIT_WAIT = 4'd8;
     localparam [3:0] ST_INIT_CMD  = 4'd9;
     localparam [3:0] ST_INIT_GAP  = 4'd10;
+    localparam [3:0] ST_CS_HOLD   = 4'd11;
 
     localparam [1:0] OE_1BIT     = 2'd0;
     localparam [1:0] OE_QUAD_OUT = 2'd1;
@@ -144,7 +145,7 @@ module tt_qspi_ctrl #(
     wire [3:0] qspi_in_nib = {uio_in_i[5], uio_in_i[4], uio_in_i[2], uio_in_i[1]};
 
     // Shared active-transfer controls
-    wire active_sck  = (state != ST_IDLE) && (state != ST_CS_HIGH) &&
+    wire active_sck  = (state != ST_IDLE) && (state != ST_CS_HOLD) && (state != ST_CS_HIGH) &&
                        (state != ST_INIT_WAIT) && (state != ST_INIT_GAP);
     wire sck_fall    = active_sck && sck_reg;
     wire cnt_zero    = (cnt == 6'd0);
@@ -202,7 +203,10 @@ module tt_qspi_ctrl #(
             end else if (state == ST_INIT_GAP) begin
                 sck_reg <= 1'b0;
                 oe_mode <= OE_QUAD_IN;
-                if (!cnt_zero) begin
+                if (!cs1_n_reg) begin
+                    // Separate CS1_N rise by 1 clk cycle (20 ns) after SCK falls
+                    cs1_n_reg <= 1'b1;
+                end else if (!cnt_zero) begin
                     cnt <= cnt - 6'd1;
                 end else if (!init_step) begin
                     // Send APS6404L PSRAM Reset (0x99) on CS1_N
@@ -248,6 +252,19 @@ module tt_qspi_ctrl #(
                         state        <= ST_CMD;
                     end
                 end
+            end else if (state == ST_CS_HOLD) begin
+                // Hold CS_N low for 1 full clk cycle (20 ns) after final SCK falling edge
+                sck_reg <= 1'b0;
+                oe_mode <= OE_QUAD_IN;
+                if (!cs0_n_reg || !cs1_n_reg) begin
+                    cs0_n_reg <= 1'b1;
+                    cs1_n_reg <= 1'b1;
+                    ready_o   <= 1'b1;
+                end else begin
+                    aux_cs_n_reg <= !aux_cs_held;
+                    aux_done_o   <= 1'b1;
+                end
+                state <= ST_CS_HIGH;
             end else if (state == ST_CS_HIGH) begin
                 sck_reg <= 1'b0;
                 oe_mode <= OE_QUAD_IN;
@@ -268,10 +285,9 @@ module tt_qspi_ctrl #(
                 end else begin
                     case (state)
                         ST_INIT_CMD: begin
-                            cs1_n_reg <= 1'b1;
-                            oe_mode   <= OE_QUAD_IN;
-                            cnt       <= 6'd1; // 2 cycles = 40 ns >= APS6404L tCPH (18 ns)
-                            state     <= ST_INIT_GAP;
+                            oe_mode <= OE_QUAD_IN;
+                            cnt     <= 6'd1; // 2 cycles CS1_N high = 40 ns >= APS6404L tCPH (18 ns)
+                            state   <= ST_INIT_GAP;
                         end
 
                         ST_CMD: begin
@@ -320,18 +336,13 @@ module tt_qspi_ctrl #(
                         end
 
                         ST_DATA: begin
-                            cs0_n_reg <= 1'b1;
-                            cs1_n_reg <= 1'b1;
-                            oe_mode   <= OE_QUAD_IN;
-                            ready_o   <= 1'b1;
-                            state     <= ST_CS_HIGH;
+                            oe_mode <= OE_QUAD_IN;
+                            state   <= ST_CS_HOLD;
                         end
 
                         ST_AUX: begin
-                            aux_cs_n_reg <= !aux_cs_held;
-                            oe_mode      <= OE_QUAD_IN;
-                            aux_done_o   <= 1'b1;
-                            state        <= ST_CS_HIGH;
+                            oe_mode <= OE_QUAD_IN;
+                            state   <= ST_CS_HOLD;
                         end
 
                         default: begin

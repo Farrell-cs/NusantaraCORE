@@ -729,6 +729,10 @@ module tt_core_rv32em #(
         endcase
     end
 
+    // Pause mcycle during 4-byte MCYCLE CSR access to prevent 8-bit rollover tearing,
+    // then catch up by +4 cycles on bidx==3 for read-only accesses.
+    wire csr_mcycle_active = (state == ST_EXEC) && is_csr_op && (csr_addr == `TT_CSR_MCYCLE);
+
     // Architectural control FSM, PC, small CSRs, and mcycle (synchronous active-low reset)
     always @(posedge clk) begin
         if (!rst_n) begin
@@ -748,7 +752,13 @@ module tt_core_rv32em #(
             mcause_code  <= 5'd0;
             mcycle       <= 32'd0;
         end else begin
-            mcycle <= (exec_csr_wr && (csr_addr == `TT_CSR_MCYCLE)) ? csr_new_32 : (mcycle + 32'd1);
+            if (exec_csr_wr && (csr_addr == `TT_CSR_MCYCLE)) begin
+                mcycle <= csr_new_32;
+            end else if (!csr_mcycle_active) begin
+                mcycle <= mcycle + 32'd1;
+            end else if (bidx == 2'd3) begin
+                mcycle <= mcycle + 32'd4;
+            end
 
             if (take_trap) begin
                 mcause_irq   <= trap_irq;
